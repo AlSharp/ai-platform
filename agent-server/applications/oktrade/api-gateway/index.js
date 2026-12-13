@@ -16,10 +16,21 @@ import refreshToken from './routes/public/refreshToken.js';
 import logout from './routes/secure/logout.js'
 import uiConfig from './routes/public/uiConfig.js';
 
+import cleanupSessions from './jobs/cleanupSessions.js';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: __dirname +'/.env' });
+
+const SESSION_CLEANUP_INTERVAL = 24 * 60 * 60 * 1000;
+
+cleanupSessions();
+
+setInterval(
+  cleanupSessions,
+  SESSION_CLEANUP_INTERVAL
+).unref();
 
 function proxyErrorHandler(err, res, next) {
   const errorObj = {
@@ -58,7 +69,7 @@ async function main() {
   }));
   app.use('/api', uiConfig);
 
-  app.use(verifyJWT);
+  app.use('/api', verifyJWT);
 
   app.use('/api', logout);
   app.use('/api/core', proxy(process.env.CORE_URL, {

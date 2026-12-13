@@ -85,15 +85,26 @@ authFetch.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config;
+    const status = error.response?.status;
 
-    if (error.response.status === 401 && !originalRequest._retry) {
+    if (status === 401 && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {
-        const response = await authFetch.get('/refresh-token');
-        const token = response.data.data.accessToken;
+
+        const currentToken = localStorage.getItem('token');
+        const requestToken = originalRequest.headers.Authorization;
+
+        let token;
+        if (currentToken && requestToken !== `Bearer ${currentToken}`) {
+          token = currentToken;
+        } else {
+          const response = await authFetch.post('/refresh-token');
+          token = response.data.data.accessToken;
+        }
 
         localStorage.setItem('token', token);
+        authFetch.defaults.hooks.setToken(token);
 
         // Retry the original request with the new token
         originalRequest.headers.Authorization = `Bearer ${token}`;

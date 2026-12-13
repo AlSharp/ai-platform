@@ -3,51 +3,33 @@ import pool from '../../db.js';
 const router = express.Router();
 
 router.post('/logout', async (req, res) => {
-  console.log('POST /api/logout');
-
-  const { username } = req.body;
-  const refreshToken = req.cookies?.jwt;
-
-  if (!refreshToken) return res.status(400).json({
-    success: false,
-    message: 'Missing Parameters',
-    error_code: 1002, 
-    data: {} 
-  });
+  const { userId, sessionId } = req.user;
 
   try {
-    const user = await pool.query(
-      "SELECT * FROM users WHERE refresh_token = $1",
-      [refreshToken]
-    );
-
-    if (user.rowCount === 0) {
-      res.clearCookie('jwt', { httpOnly: true, sameSite: 'None', secure: true });
-      return res.status(401).json({
-        success: false,
-        message: 'Unauthorized',
-        error_code: 1101, 
-        data: {}
-      });
-    }
-
-    const updatedUser = await pool.query(
-      "UPDATE users SET refresh_token = null WHERE username = $1 RETURNING *",
-      [username]
+    await pool.query(
+      `UPDATE sessions
+       SET revoked_at = now()
+       WHERE id = $1
+         AND user_id = $2
+         AND revoked_at IS NULL`,
+      [sessionId, userId]
     );
 
     res.clearCookie('jwt', {
-      httpOnly: true, sameSite: 'None', secure: true, maxAge: 24 * 60 * 60 * 1000
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/api'
     });
+
     return res.status(200).json({
       success: true,
-      message: `User ${updatedUser.rows[0].username} has been successfully logged out`,
+      message: `User has been successfully logged out`,
       data: {}
     });
-  }
-  catch(error) {
-    console.log(error);
-    res.status(500).json({
+  } catch (error) {
+    console.error('Logout error:', error);
+    return res.status(500).json({
       success: false,
       message: 'App Server Error, please contact the admin',
       error_code: 1000,

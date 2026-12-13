@@ -41,9 +41,7 @@ function SidePanel() {
 
   const logout = async() => {
     try {
-      await _fetch.post('/logout', {
-        username: 'elistaphilly'
-      });
+      await _fetch.post('/logout');
       setToken(null);
       navigate('/');
     }
